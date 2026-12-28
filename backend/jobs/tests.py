@@ -1,3 +1,4 @@
+from .learning_roadmap import generate_consolidated_roadmap
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
@@ -9,6 +10,7 @@ from django.core.exceptions import ValidationError
 from .models import Job, JobSource
 from .services import ingest_job
 from .relevance_classifier import classify_job
+from profiles.models import StudentProfile
 
 User = get_user_model()
 
@@ -383,3 +385,318 @@ class JobClassificationEdgeCaseTests(SimpleTestCase):
     def test_non_technical_job(self):
         result = classify_job("Customer Support Executive")
         self.assertEqual(result["category"], "NON_TECHNICAL")
+
+# =====================================================
+# JOB RECOMMENDATION API TESTS
+# =====================================================
+
+class JobRecommendationAPITests(APITestCase):
+
+    def setUp(self):
+
+        self.user = User.objects.create_user(
+            email="recommendation@example.com",
+            password="Test-Password-123!"
+        )
+
+        self.client.force_authenticate(
+            user=self.user
+        )
+
+        self.profile = StudentProfile.objects.create(
+            user=self.user,
+            college_name="Test College",
+            degree="BTECH",
+            branch="CSE AIML",
+            experience_level="FRESHER",
+            technical_skills=[
+                "Python",
+                "Django",
+                "PostgreSQL",
+                "Machine Learning"
+            ],
+            preferred_roles=[
+                "Python Developer",
+                "Software Developer",
+                "AI/ML Engineer"
+            ]
+        )
+
+        # Suitable job
+
+        self.suitable_job = Job.objects.create(
+            title="Python Developer Intern",
+            company_name="Suitable Company",
+            description="Python and Django development.",
+            location="Remote",
+            job_type="INTERNSHIP",
+            experience_level="INTERN",
+            category="SOFTWARE_DEVELOPMENT",
+            classification_confidence="HIGH",
+            required_skills=["Python", "Django"],
+            application_url="https://example.com/suitable",
+            source="MANUAL",
+            is_active=True
+        )
+
+        # Stretch opportunity
+
+        self.stretch_job = Job.objects.create(
+            title="Senior Python Developer",
+            company_name="Stretch Company",
+            description="Develop applications using Python and Django.",
+            location="Remote",
+            job_type="FULL_TIME",
+            experience_level="EXPERIENCED",
+            category="SOFTWARE_DEVELOPMENT",
+            classification_confidence="HIGH",
+            required_skills=["Python", "Django"],
+            application_url="https://example.com/stretch",
+            source="MANUAL",
+            is_active=True
+        )
+
+        # Non-technical job
+
+        self.excluded_job = Job.objects.create(
+            title="Customer Service Representative",
+            company_name="Other Company",
+            description="Handle customer queries.",
+            location="Remote",
+            job_type="FULL_TIME",
+            experience_level="UNKNOWN",
+            category="NON_TECHNICAL",
+            classification_confidence="HIGH",
+            required_skills=[],
+            application_url="https://example.com/other",
+            source="MANUAL",
+            is_active=True
+        )
+
+    def get_recommendations(self):
+
+        return self.client.get(
+            "/api/v1/jobs/matches/"
+        )
+
+    def test_suitable_match_returned(self):
+
+        response = self.get_recommendations()
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+
+        self.assertEqual(
+            response.data["suitable_matches_count"],
+            1
+        )
+
+        match = response.data["suitable_matches"][0]
+
+        self.assertEqual(
+            match["job"]["id"],
+            self.suitable_job.id
+        )
+
+        self.assertEqual(
+            match["match"]["recommendation_type"],
+            "SUITABLE_MATCH"
+        )
+
+    def test_stretch_opportunity_returned(self):
+
+        response = self.get_recommendations()
+
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_200_OK
+        )
+
+        self.assertEqual(
+            response.data["stretch_opportunities_count"],
+            1
+        )
+
+        match = response.data["stretch_opportunities"][0]
+
+        self.assertEqual(
+            match["job"]["id"],
+            self.stretch_job.id
+        )
+
+        self.assertEqual(
+            match["match"]["recommendation_type"],
+            "STRETCH_OPPORTUNITY"
+        )
+
+    def test_non_technical_job_excluded(self):
+
+        response = self.get_recommendations()
+
+        recommended_ids = [
+            item["job"]["id"]
+            for item in response.data["results"]
+        ]
+
+        self.assertNotIn(
+            self.excluded_job.id,
+            recommended_ids
+        )
+
+    def test_recommendation_counts(self):
+
+        response = self.get_recommendations()
+
+        self.assertEqual(
+            response.data["total_jobs_analyzed"],
+            3
+        )
+
+        self.assertEqual(
+            response.data["suitable_matches_count"],
+            1
+        )
+
+        self.assertEqual(
+            response.data["stretch_opportunities_count"],
+            1
+        )
+
+        self.assertEqual(
+            response.data["excluded_jobs_count"],
+            1
+        )
+
+    def test_all_recommendations_have_correct_type(self):
+
+        response = self.get_recommendations()
+
+        for item in response.data["suitable_matches"]:
+
+            self.assertEqual(
+                item["match"]["recommendation_type"],
+                "SUITABLE_MATCH"
+            )
+
+        for item in response.data["stretch_opportunities"]:
+
+            self.assertEqual(
+                item["match"]["recommendation_type"],
+                "STRETCH_OPPORTUNITY"
+            )
+
+# =====================================================
+# CONSOLIDATED LEARNING ROADMAP TESTS
+# =====================================================
+
+class ConsolidatedLearningRoadmapTests(TestCase):
+
+    def test_duplicate_skills_are_removed(self):
+
+        recommendations = [
+            {
+                "match": {
+                    "prioritized_missing_skills": [
+                        {"skill": "sql", "priority": "LOW"},
+                        {"skill": "python", "priority": "HIGH"}
+                    ]
+                }
+            },
+            {
+                "match": {
+                    "prioritized_missing_skills": [
+                        {"skill": "sql", "priority": "HIGH"},
+                        {"skill": "docker", "priority": "MEDIUM"}
+                    ]
+                }
+            }
+        ]
+
+        roadmap = generate_consolidated_roadmap(
+            recommendations
+        )
+
+        self.assertEqual(
+            roadmap["total_unique_skills"], 3
+        )
+
+        sql = next(
+            item for item in roadmap["learning_plan"]
+            if item["skill"] == "sql"
+        )
+
+        self.assertEqual(sql["priority"], "HIGH")
+
+    def test_empty_recommendations(self):
+
+        roadmap = generate_consolidated_roadmap([])
+
+        self.assertEqual(
+            roadmap["total_unique_skills"], 0
+        )
+
+        self.assertEqual(
+            roadmap["total_estimated_days"], 0
+        )
+
+        self.assertEqual(
+            roadmap["learning_plan"], []
+        )
+
+# =====================================================
+# REAL-WORLD JOB CLASSIFICATION REGRESSION TESTS
+# =====================================================
+
+class RealWorldJobClassificationTests(SimpleTestCase):
+
+    def test_embedded_systems_test_engineer(self):
+        result = classify_job(
+            "Senior Embedded Systems Test Engineer",
+            "Develop automated test frameworks using Python "
+            "and Robot Framework for firmware testing."
+        )
+
+        self.assertEqual(result["category"], "SOFTWARE_DEVELOPMENT")
+        self.assertEqual(result["confidence"], "HIGH")
+
+    def test_cloud_infrastructure_manager(self):
+        result = classify_job(
+            "IT & Cloud Manager",
+            "Manage cloud hosting architecture, servers, "
+            "network infrastructure and disaster recovery."
+        )
+
+        self.assertEqual(result["category"], "DEVOPS_CLOUD")
+        self.assertEqual(result["confidence"], "HIGH")
+
+    def test_legal_engineer_is_non_technical(self):
+        result = classify_job(
+            "Legal Engineer, Product Specialist",
+            "Support law firms with AI product adoption, "
+            "legal workflows and customer onboarding."
+        )
+
+        self.assertEqual(result["category"], "NON_TECHNICAL")
+        self.assertEqual(result["confidence"], "HIGH")
+
+    def test_product_development_data_intern(self):
+        result = classify_job(
+            "Product Development Intern",
+            "Support data enrichment, data analysis, "
+            "process optimization and data evaluation."
+        )
+
+        self.assertEqual(result["category"], "DATA_ANALYTICS")
+        self.assertEqual(result["confidence"], "HIGH")
+
+    def test_radar_navigation_engineer(self):
+        result = classify_job(
+            "Senior Radar Navigation Engineer",
+            "Develop radar odometry, SLAM, radar-inertial "
+            "state estimation and real-time 3D mapping."
+        )
+
+        self.assertEqual(result["category"], "AI_ML")
+        self.assertEqual(result["confidence"], "HIGH")

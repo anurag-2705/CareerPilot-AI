@@ -1,8 +1,4 @@
-# =====================================================
-# CAREERPILOT AI - JOB MATCHING ENGINE
-# Production-oriented matching engine
-# =====================================================
-
+from .learning_roadmap import generate_learning_roadmap
 
 # =====================================================
 # 1. CONFIGURATION
@@ -21,6 +17,7 @@ TECHNICAL_CATEGORIES = {
     "AI_ML",
     "DATA_ANALYTICS",
     "SOFTWARE_DEVELOPMENT",
+    "ENGINEERING",
     "CYBERSECURITY",
     "DEVOPS_CLOUD",
     "IT_SUPPORT",
@@ -74,6 +71,7 @@ SKILL_SYNONYMS = {
     "ml": "machine learning",
     "machine-learning": "machine learning",
     "ml engineering": "machine learning",
+    "machine learning engineering": "machine learning",
 
     # Artificial Intelligence
     "ai": "artificial intelligence",
@@ -82,8 +80,8 @@ SKILL_SYNONYMS = {
     # Programming languages
     "js": "javascript",
     "javascript programming": "javascript",
-
     "ts": "typescript",
+    "c sharp": "c#",
 
     # Python
     "python programming": "python",
@@ -93,17 +91,18 @@ SKILL_SYNONYMS = {
     "react.js": "react",
     "reactjs": "react",
 
-    # Node
+    # Node.js
     "node.js": "nodejs",
+    "node js": "nodejs",
 
-    # Django
-    "django rest framework": "django",
-    "django rest": "django",
-    "drf": "django",
+    "django rest framework": "django rest framework",
+"django rest": "django rest framework",
+"drf": "django rest framework",
 
     # Database
     "postgres": "postgresql",
     "postgres database": "postgresql",
+    "postgre sql": "postgresql",
 
     # Machine Learning libraries
     "scikit-learn": "sklearn",
@@ -118,15 +117,28 @@ SKILL_SYNONYMS = {
     # TensorFlow
     "tf": "tensorflow",
 
+    # PyTorch
+    "pytorch framework": "pytorch",
+
     # Kubernetes
     "k8s": "kubernetes",
 
     # AWS
     "aws cloud": "aws",
+    "amazon web services": "aws",
 
     # Excel
     "ms excel": "excel",
     "microsoft excel": "excel",
+
+    # Version control
+    "github": "github",
+    "git version control": "git",
+
+    # HTML / CSS
+    "html5": "html",
+    "css3": "css",
+
 }
 
 
@@ -185,6 +197,104 @@ def calculate_skill_match(student_skills, required_skills):
         2
     )
 
+def calculate_combined_skill_match(
+    student_skills,
+    required_skills,
+    preferred_skills
+):
+    """
+    Calculate skill compatibility.
+
+    Required skills have priority.
+    Preferred skills provide an additional signal.
+
+    Contextual skills are excluded.
+    """
+
+    student_skills = normalize_skill_set(student_skills)
+
+    required_skills = normalize_skill_set(required_skills)
+
+    preferred_skills = normalize_skill_set(preferred_skills)
+
+    # Case 1: Both lists are empty.
+    if not required_skills and not preferred_skills:
+        return 0
+
+    # Case 2: Only preferred skills exist.
+    if not required_skills:
+        return calculate_skill_match(
+            student_skills,
+            preferred_skills
+        )
+
+    # Case 3: Only required skills exist.
+    if not preferred_skills:
+        return calculate_skill_match(
+            student_skills,
+            required_skills
+        )
+
+    # Case 4: Both required and preferred skills exist.
+    required_score = calculate_skill_match(
+        student_skills,
+        required_skills
+    )
+
+    preferred_score = calculate_skill_match(
+        student_skills,
+        preferred_skills
+    )
+
+    return round(
+        (required_score * 0.85)
+        + (preferred_score * 0.15),
+        2
+    )
+
+# =====================================================
+# SKILL GAP PRIORITY CONFIGURATION
+# =====================================================
+
+SKILL_PRIORITY = {
+
+    # High priority skills
+    "python": "HIGH",
+    "machine learning": "HIGH",
+    "deep learning": "HIGH",
+    "sql": "HIGH",
+    "django": "HIGH",
+    "java": "HIGH",
+    "javascript": "HIGH",
+    "react": "HIGH",
+
+    # Medium priority skills
+    "docker": "MEDIUM",
+    "kubernetes": "MEDIUM",
+    "aws": "MEDIUM",
+    "postgresql": "MEDIUM",
+    "tensorflow": "MEDIUM",
+    "pytorch": "MEDIUM",
+
+    # Low priority skills
+    "git": "LOW",
+    "github": "LOW",
+    "excel": "LOW",
+}
+
+
+def get_skill_priority(skill):
+    """
+    Return the learning priority of a missing skill.
+    """
+
+    normalized_skill = normalize_skill(skill)
+
+    return SKILL_PRIORITY.get(
+        normalized_skill,
+        "MEDIUM"
+    )
+
 
 def get_skill_analysis(student_skills, required_skills):
     """
@@ -216,6 +326,84 @@ def get_skill_analysis(student_skills, required_skills):
         "skill_match_percentage": round(percentage, 2)
     }
 
+# =====================================================
+# ADVANCED SKILL GAP ANALYSIS
+# =====================================================
+
+def analyze_skill_gaps(student_skills, required_skills):
+    """
+    Analyze missing skills and calculate skill gaps.
+
+    Returns:
+    - Matched skills
+    - Missing skills
+    - Skill coverage
+    - Skill gap percentage
+    - Priority of missing skills
+    """
+
+    analysis = get_skill_analysis(
+        student_skills,
+        required_skills
+    )
+
+    matched_skills = analysis["matched_skills"]
+
+    missing_skills = analysis["missing_skills"]
+
+    total_required = analysis["total_required_skills"]
+
+    skill_coverage = analysis["skill_match_percentage"]
+
+    skill_gap_percentage = round(
+        100 - skill_coverage,
+        2
+    )
+
+    prioritized_missing_skills = []
+
+    for skill in missing_skills:
+
+        prioritized_missing_skills.append({
+            "skill": skill,
+            "priority": get_skill_priority(skill)
+        })
+
+    # Sort by learning priority
+
+    priority_order = {
+        "HIGH": 1,
+        "MEDIUM": 2,
+        "LOW": 3
+    }
+
+    prioritized_missing_skills.sort(
+        key=lambda item: priority_order[
+            item["priority"]
+        ]
+    )
+
+    return {
+
+        "total_required_skills": total_required,
+
+        "total_matched_skills": len(matched_skills),
+
+        "matched_skills": matched_skills,
+
+        "missing_skills": missing_skills,
+
+        "prioritized_missing_skills": prioritized_missing_skills,
+
+        "skill_coverage": skill_coverage,
+
+        "skill_match_percentage": skill_coverage,
+
+        "skill_gap_percentage": skill_gap_percentage,
+
+        "is_skill_gap_present": len(missing_skills) > 0
+
+    }
 
 # =====================================================
 # 5. EDUCATION MATCHING
@@ -244,13 +432,45 @@ def calculate_education_match(student_degree, eligible_degrees):
 
     return 0
 
+def is_senior_job(job_title):
+    """
+    Identify senior-level job titles.
+    """
+
+    title = normalize_text(job_title)
+
+    senior_keywords = [
+    "senior",
+    "sr.",
+    "sr ",
+    "lead",
+    "principal",
+    "staff",
+    "director",
+    "head of",
+    "senior manager",
+    "engineering manager",
+    "technical manager",
+    "architect",
+    "team lead",
+    "technical lead",
+]
+
+    return any(
+        keyword in title
+        for keyword in senior_keywords
+    )
+
 
 # =====================================================
 # 6. EXPERIENCE MATCHING
 # =====================================================
 
-def calculate_experience_match(student_experience, job_experience):
-
+def calculate_experience_match(
+    student_experience,
+    job_experience,
+    job_title=""
+):
     student_experience = normalize_text(
         student_experience
     ).upper()
@@ -259,19 +479,25 @@ def calculate_experience_match(student_experience, job_experience):
         job_experience
     ).upper()
 
+    if not student_experience:
+        return 0
+
+    # Senior jobs are unsuitable for freshers and interns
+    if (
+        is_senior_job(job_title)
+        and student_experience in ["FRESHER", "INTERN"]
+    ):
+        return 0
+
     # Unknown job experience: neutral score
     if not job_experience or job_experience == "UNKNOWN":
         return 70
-
-    if not student_experience:
-        return 0
 
     # Exact match
     if student_experience == job_experience:
         return 100
 
     experience_rules = {
-
         "FRESHER": {
             "INTERN": 100,
             "ENTRY_LEVEL": 100,
@@ -303,7 +529,7 @@ def calculate_experience_match(student_experience, job_experience):
 def calculate_role_match(student_roles, job_title):
     """
     Match preferred student roles with related job titles.
-    Supports role aliases and equivalent job titles.
+    Supports equivalent and closely related job titles.
     """
 
     student_roles = normalize_list(student_roles)
@@ -316,7 +542,6 @@ def calculate_role_match(student_roles, job_title):
 
     job_title = normalize_text(job_title)
 
-    # Related job title aliases
     role_aliases = {
         "software developer": [
             "software developer",
@@ -324,10 +549,28 @@ def calculate_role_match(student_roles, job_title):
             "full stack developer",
             "full-stack developer",
             "fullstack developer",
+            "full stack engineer",
+            "full-stack engineer",
+            "fullstack engineer",
             "frontend developer",
             "front end developer",
+            "frontend engineer",
             "backend developer",
             "back end developer",
+            "backend engineer",
+            "web developer",
+            "web application developer",
+        ],
+
+        "software engineer": [
+            "software engineer",
+            "software developer",
+            "full stack developer",
+            "full-stack developer",
+            "full stack engineer",
+            "full-stack engineer",
+            "frontend developer",
+            "backend developer",
             "web developer",
         ],
 
@@ -338,29 +581,70 @@ def calculate_role_match(student_roles, job_title):
             "ml engineer",
             "machine learning engineer",
             "artificial intelligence engineer",
+            "computer vision engineer",
+            "deep learning engineer",
+            "nlp engineer",
+            "natural language processing engineer",
         ],
 
         "data analyst": [
             "data analyst",
             "business data analyst",
-            "business analyst",
+            "data analytics analyst",
+            "business intelligence analyst",
         ],
 
         "python developer": [
             "python developer",
             "python engineer",
+            "python backend developer",
         ],
 
-        "software engineer": [
-            "software engineer",
-            "software developer",
-            "full stack developer",
-            "full-stack developer",
+        "ai engineer": [
+            "ai engineer",
+            "ai/ml engineer",
+            "machine learning engineer",
+            "ml engineer",
+            "artificial intelligence engineer",
+            "computer vision engineer",
+            "deep learning engineer",
+            "nlp engineer",
+        ],
+
+        "ml engineer": [
+            "ml engineer",
+            "machine learning engineer",
+            "ai/ml engineer",
+            "ai engineer",
+            "computer vision engineer",
+            "deep learning engineer",
+        ],
+
+        "machine learning engineer": [
+            "machine learning engineer",
+            "ml engineer",
+            "ai/ml engineer",
+            "ai engineer",
+            "computer vision engineer",
+            "deep learning engineer",
+        ],
+
+        "python backend developer": [
+            "python backend developer",
+            "python developer",
+            "python engineer",
+            "backend developer",
+        ],
+
+        "business data analyst": [
+            "business data analyst",
+            "data analyst",
+            "data analytics analyst",
+            "business intelligence analyst",
         ],
     }
 
     for role in student_roles:
-
         normalized_role = normalize_text(role)
 
         aliases = role_aliases.get(
@@ -369,7 +653,6 @@ def calculate_role_match(student_roles, job_title):
         )
 
         for alias in aliases:
-
             if alias in job_title:
                 return 100
 
@@ -382,11 +665,11 @@ def calculate_role_match(student_roles, job_title):
 
 def calculate_category_match(student_roles, job_category):
     """
-    Match preferred roles with job categories.
+    Match preferred student roles with job categories.
+    Supports equivalent roles while keeping categories distinct.
     """
 
     student_roles = normalize_list(student_roles)
-
     job_category = normalize_text(job_category).upper()
 
     if not student_roles or not job_category:
@@ -394,46 +677,55 @@ def calculate_category_match(student_roles, job_category):
 
     role_category_mapping = {
 
+        # AI / Machine Learning
         "ai/ml engineer": ["AI_ML"],
-
         "ai engineer": ["AI_ML"],
-
+        "ml engineer": ["AI_ML"],
         "machine learning engineer": ["AI_ML"],
+        "artificial intelligence engineer": ["AI_ML"],
+        "computer vision engineer": ["AI_ML"],
+        "deep learning engineer": ["AI_ML"],
+        "nlp engineer": ["AI_ML"],
+        "data scientist": ["AI_ML", "DATA_ANALYTICS"],
 
+        # Data Analytics
         "data analyst": ["DATA_ANALYTICS"],
-
         "business analyst": ["DATA_ANALYTICS"],
+        "business data analyst": ["DATA_ANALYTICS"],
+        "data analytics analyst": ["DATA_ANALYTICS"],
+        "business intelligence analyst": ["DATA_ANALYTICS"],
 
-        "data scientist": [
-            "DATA_ANALYTICS",
-            "AI_ML"
-        ],
-
-        "python developer": ["SOFTWARE_DEVELOPMENT"],
-
+        # Software Development
         "software developer": ["SOFTWARE_DEVELOPMENT"],
-
+        "software engineer": ["SOFTWARE_DEVELOPMENT"],
+        "python developer": ["SOFTWARE_DEVELOPMENT"],
+        "python backend developer": ["SOFTWARE_DEVELOPMENT"],
         "java developer": ["SOFTWARE_DEVELOPMENT"],
-
+        "java software developer": ["SOFTWARE_DEVELOPMENT"],
         "backend developer": ["SOFTWARE_DEVELOPMENT"],
-
         "frontend developer": ["SOFTWARE_DEVELOPMENT"],
-
         "full stack developer": ["SOFTWARE_DEVELOPMENT"],
+        "full-stack developer": ["SOFTWARE_DEVELOPMENT"],
+        "web developer": ["SOFTWARE_DEVELOPMENT"],
+        "react developer": ["SOFTWARE_DEVELOPMENT"],
 
+        # Cybersecurity
         "cybersecurity analyst": ["CYBERSECURITY"],
+        "security engineer": ["CYBERSECURITY"],
 
+        # DevOps / Cloud
         "cloud engineer": ["DEVOPS_CLOUD"],
-
         "devops engineer": ["DEVOPS_CLOUD"],
+        "site reliability engineer": ["DEVOPS_CLOUD"],
 
+        # IT Support
         "technical support engineer": ["IT_SUPPORT"],
+        "it support engineer": ["IT_SUPPORT"],
     }
 
     preferred_categories = set()
 
     for role in student_roles:
-
         normalized_role = normalize_text(role)
 
         categories = role_category_mapping.get(
@@ -442,10 +734,7 @@ def calculate_category_match(student_roles, job_category):
 
         preferred_categories.update(categories)
 
-    if job_category in preferred_categories:
-        return 100
-
-    return 0
+    return 100 if job_category in preferred_categories else 0
 
 
 # =====================================================
@@ -535,6 +824,14 @@ def calculate_job_match(profile, job):
         job.required_skills
     )
 
+    preferred_skills = normalize_list(
+    job.preferred_skills
+    )
+
+    contextual_skills = normalize_list(
+        job.contextual_skills
+    )
+
     eligibility = job.eligibility or {}
 
     eligible_degrees = (
@@ -574,6 +871,12 @@ def calculate_job_match(profile, job):
 
             "missing_skills": required_skills,
 
+            "preferred_skills": preferred_skills,
+
+"contextual_skills": contextual_skills,
+
+"matched_preferred_skills": [],
+
             "total_required_skills": len(required_skills),
 
             "explanation": [
@@ -586,10 +889,11 @@ def calculate_job_match(profile, job):
     # CALCULATE INDIVIDUAL SCORES
     # -------------------------------------------------
 
-    skill_score = calculate_skill_match(
-        student_skills,
-        required_skills
-    )
+    skill_score = calculate_combined_skill_match(
+    student_skills,
+    required_skills,
+    preferred_skills
+)
 
     education_score = calculate_education_match(
         student_degree,
@@ -597,9 +901,10 @@ def calculate_job_match(profile, job):
     )
 
     experience_score = calculate_experience_match(
-        student_experience,
-        job.experience_level
-    )
+    student_experience,
+    job.experience_level,
+    job.title
+)
 
     role_score = calculate_role_match(
         student_roles,
@@ -627,10 +932,10 @@ def calculate_job_match(profile, job):
     # SKILL GAP ANALYSIS
     # -------------------------------------------------
 
-    skill_analysis = get_skill_analysis(
-        student_skills,
-        required_skills
-    )
+    skill_analysis = analyze_skill_gaps(
+    student_skills,
+    required_skills
+)
 
 
 
@@ -648,63 +953,115 @@ def calculate_job_match(profile, job):
     )
 
     # -------------------------------------------------
-    # GENERATE EXPLANATION
+    # GENERATE DETAILED EXPLANATION
     # -------------------------------------------------
 
     explanation = []
 
+    # 1. Skill compatibility
     if skill_score >= 70:
-
         explanation.append(
-            "Good technical skill compatibility."
+            "Strong technical skill compatibility."
+        )
+
+    elif skill_score >= 30:
+        explanation.append(
+            "Moderate technical skill compatibility."
         )
 
     elif skill_score > 0:
-
         explanation.append(
-            "Partial technical skill compatibility."
+            "Limited technical skill compatibility."
         )
 
     else:
-
         explanation.append(
             "No matching required skills identified."
         )
 
-    if education_score == 100:
 
+    # 2. Matched skills
+    if skill_analysis["matched_skills"]:
+        explanation.append(
+            "Matched skills: "
+            + ", ".join(skill_analysis["matched_skills"])
+        )
+
+
+    # 3. Missing skills
+    if skill_analysis["missing_skills"]:
+        explanation.append(
+            "Skills to improve: "
+            + ", ".join(skill_analysis["missing_skills"])
+        )
+
+
+    # 4. Education compatibility
+    if education_score == 100:
         explanation.append(
             "Education requirements are compatible."
         )
-
     else:
-
         explanation.append(
             "Education eligibility needs verification."
         )
 
-    if experience_score == 100:
 
+    # 5. Experience compatibility
+    if experience_score == 100:
         explanation.append(
             "Experience level is compatible."
         )
 
-    elif experience_score == 0:
-
+    elif experience_score == 70:
         explanation.append(
-            "Experience requirements may not be suitable."
+            "Job experience requirements are unknown; "
+            "verify eligibility before applying."
         )
 
+    elif experience_score > 0:
+        explanation.append(
+            "Experience level is partially compatible."
+        )
+
+    else:
+        explanation.append(
+            "Experience requirements are not suitable "
+            "for the current profile."
+        )
+
+
+    # 6. Role compatibility
     if role_score == 100:
-
         explanation.append(
-            "Job title matches preferred roles."
+            "Job title matches preferred career roles."
+        )
+    else:
+        explanation.append(
+            "Job title does not directly match preferred roles."
         )
 
-    if category_score == 100:
 
+    # 7. Category compatibility
+    if category_score == 100:
         explanation.append(
             "Job category matches preferred career interests."
+        )
+    else:
+        explanation.append(
+            "Job category does not match preferred career interests."
+        )
+
+
+    # 8. Final recommendation explanation
+    if is_relevant:
+        explanation.append(
+            "This opportunity meets the current relevance criteria."
+        )
+    else:
+        explanation.append(
+            "This opportunity is not recommended because "
+            "one or more important compatibility conditions failed."
         )
 
     # -------------------------------------------------
@@ -733,6 +1090,16 @@ def calculate_job_match(profile, job):
 
         "missing_skills": skill_analysis["missing_skills"],
 
+        "preferred_skills": preferred_skills,
+
+"contextual_skills": contextual_skills,
+
+"matched_preferred_skills": sorted(
+    normalize_skill_set(student_skills).intersection(
+        normalize_skill_set(preferred_skills)
+    )
+),
+
         "total_required_skills": skill_analysis[
             "total_required_skills"
         ],
@@ -745,6 +1112,55 @@ def calculate_job_match(profile, job):
             "skill_match_percentage"
         ],
 
+        "prioritized_missing_skills": skill_analysis[
+    "prioritized_missing_skills"
+],
+
+"skill_coverage": skill_analysis[
+    "skill_coverage"
+],
+
+"skill_gap_percentage": skill_analysis[
+    "skill_gap_percentage"
+],
+
+"is_skill_gap_present": skill_analysis[
+    "is_skill_gap_present"
+],
+
+"learning_roadmap": generate_learning_roadmap(
+    skill_analysis["prioritized_missing_skills"]
+),
+
         "explanation": explanation,
 
     }
+
+def calculate_recommendation_rank(item):
+    """
+    Rank suitable opportunities using match quality
+    and fresher experience suitability.
+    """
+
+    job = item["job"]
+    match = item["match"]
+
+    experience_level = (
+        job.get("experience_level", "UNKNOWN")
+        .upper()
+    )
+
+    experience_priority = {
+        "INTERN": 3,
+        "ENTRY_LEVEL": 3,
+        "UNKNOWN": 1,
+        "EXPERIENCED": 0,
+    }.get(experience_level, 0)
+
+    return (
+        match["overall_score"],
+        match["experience_score"],
+        match["role_score"],
+        match["skill_score"],
+        experience_priority,
+    )

@@ -19,24 +19,44 @@ class Job(models.Model):
     ]
 
     CATEGORY_CHOICES = [
-        ('AI_ML', 'AI / Machine Learning'),
-        ('DATA_ANALYTICS', 'Data Analytics'),
-        ('SOFTWARE_DEVELOPMENT', 'Software Development'),
-        ('CYBERSECURITY', 'Cybersecurity'),
-        ('DEVOPS_CLOUD', 'DevOps / Cloud'),
-        ('IT_SUPPORT', 'IT Support'),
-        ('NON_TECHNICAL', 'Non-Technical'),
-        ('OTHER', 'Other'),
-    ]
+    ('AI_ML', 'AI / Machine Learning'),
+    ('DATA_ANALYTICS', 'Data Analytics'),
+    ('SOFTWARE_DEVELOPMENT', 'Software Development'),
+    ('ENGINEERING', 'Engineering'),
+    ('CYBERSECURITY', 'Cybersecurity'),
+    ('DEVOPS_CLOUD', 'DevOps / Cloud'),
+    ('IT_SUPPORT', 'IT Support'),
+    ('NON_TECHNICAL', 'Non-Technical'),
+    ('OTHER', 'Other'),
+]
 
     CONFIDENCE_CHOICES = [
-        ('HIGH', 'High'),
-        ('LOW', 'Low'),
-    ]
+    ('HIGH', 'High'),
+    ('MEDIUM', 'Medium'),
+    ('LOW', 'Low'),
+]
 
     title = models.CharField(max_length=255)
 
+    normalized_title = models.CharField(
+        max_length=255,
+        blank=True,
+        db_index=True,
+    )
+
     company_name = models.CharField(max_length=255)
+
+    normalized_company = models.CharField(
+        max_length=255,
+        blank=True,
+        db_index=True,
+    )
+
+    normalized_location = models.CharField(
+        max_length=255,
+        blank=True,
+        db_index=True,
+    )
 
     description = models.TextField()
 
@@ -67,6 +87,10 @@ class Job(models.Model):
     )
 
     required_skills = models.JSONField(default=list, blank=True)
+
+    preferred_skills = models.JSONField(default=list, blank=True)
+
+    contextual_skills = models.JSONField(default=list, blank=True)
 
     salary_min = models.DecimalField(
         max_digits=12,

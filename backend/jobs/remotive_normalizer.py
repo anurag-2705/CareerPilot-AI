@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.utils.html import strip_tags
 from html import unescape
 
-from jobs.skill_extractor import extract_technical_skills
+from jobs.skill_extractor import extract_job_skills
 
 
 def normalize_remotive_job(raw_job):
@@ -28,14 +28,14 @@ def normalize_remotive_job(raw_job):
     if not job_type:
         return None
 
-    # =================================================
-    # DESCRIPTION
-    # =================================================
+   # =================================================
+   # DESCRIPTION
+   # =================================================
+
+    raw_description = raw_job.get("description", "") or ""
 
     description = unescape(
-        strip_tags(
-            raw_job.get("description", "")
-        )
+    strip_tags(raw_description)
     ).strip()
 
     description_lower = description.lower()
@@ -116,10 +116,14 @@ def normalize_remotive_job(raw_job):
     # TECHNICAL SKILL EXTRACTION
     # =================================================
 
-    required_skills = extract_technical_skills(
-        tags=raw_job.get("tags", []),
-        description=description
+    skill_data = extract_job_skills(
+    tags=raw_job.get("tags", []),
+    description=raw_description
     )
+
+    required_skills = skill_data["required_skills"]
+    preferred_skills = skill_data["preferred_skills"]
+    contextual_skills = skill_data["contextual_skills"]
 
     # =================================================
     # PUBLICATION DATE
@@ -174,6 +178,10 @@ def normalize_remotive_job(raw_job):
         "experience_level": experience_level,
 
         "required_skills": required_skills,
+
+        "preferred_skills": preferred_skills,
+
+"contextual_skills": contextual_skills,
 
         "application_url": raw_job.get(
             "url", ""

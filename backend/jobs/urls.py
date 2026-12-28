@@ -4,7 +4,11 @@ from .views import (
     JobListView,
     JobDetailView,
     JobMatchView,
+    CareerDashboardView,
+    InterviewPreparationView,
 )
+
+
 
 urlpatterns = [
 
@@ -20,6 +24,20 @@ urlpatterns = [
         'matches/',
         JobMatchView.as_view(),
         name='job-matches'
+    ),
+
+    # Career Intelligence Dashboard
+    path(
+        'dashboard/',
+        CareerDashboardView.as_view(),
+        name='career-dashboard'
+    ),
+
+        # Personalized Interview Preparation
+    path(
+        'interview-preparation/',
+        InterviewPreparationView.as_view(),
+        name='interview-preparation'
     ),
 
     # Individual job details

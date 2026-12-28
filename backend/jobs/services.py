@@ -92,33 +92,11 @@ def find_matching_job(title, company_name, location):
 
     normalized_location = normalize_location(location)
 
-    existing_jobs = Job.objects.all().only(
-        'id',
-        'title',
-        'company_name',
-        'location'
-    )
-
-    for job in existing_jobs:
-
-        existing_title = normalize_job_title(job.title)
-
-        existing_company = normalize_company_name(
-            job.company_name
-        )
-
-        existing_location = normalize_location(
-            job.location
-        )
-
-        if (
-            existing_title == normalized_title
-            and existing_company == normalized_company
-            and existing_location == normalized_location
-        ):
-            return job
-
-    return None
+    return Job.objects.filter(
+        normalized_title=normalized_title,
+        normalized_company=normalized_company,
+        normalized_location=normalized_location,
+    ).first()
 
 
 # =====================================================
@@ -204,15 +182,23 @@ def validate_job_data(job_data):
             "Invalid experience level."
         )
 
-    # Validate skills
+        # Validate skills
 
-    skills = job_data.get("required_skills", [])
+    skill_fields = [
+        "required_skills",
+        "preferred_skills",
+        "contextual_skills",
+    ]
 
-    if not isinstance(skills, list):
+    for field in skill_fields:
 
-        raise ValidationError(
-            "Required skills must be a list."
-        )
+        skills = job_data.get(field, [])
+
+        if not isinstance(skills, list):
+
+            raise ValidationError(
+                f"{field} must be a list."
+            )
 
     # Validate eligibility
 
@@ -223,8 +209,6 @@ def validate_job_data(job_data):
         raise ValidationError(
             "Eligibility must be a dictionary."
         )
-
-
 # =====================================================
 # SAFE RAW DATA CONVERSION
 # =====================================================
@@ -346,11 +330,17 @@ def ingest_job(job_data):
 
             title=title,
 
-            company_name=company_name,
+normalized_title=normalize_job_title(title),
 
-            description=description,
+company_name=company_name,
 
-            location=location,
+normalized_company=normalize_company_name(company_name),
+
+description=description,
+
+location=location,
+
+normalized_location=normalize_location(location),
 
             job_type=job_data["job_type"],
 
@@ -369,6 +359,15 @@ def ingest_job(job_data):
                 "required_skills",
                 []
             ),
+            preferred_skills=job_data.get(
+    "preferred_skills",
+    []
+),
+
+contextual_skills=job_data.get(
+    "contextual_skills",
+    []
+),
 
             salary_min=job_data.get("salary_min"),
 

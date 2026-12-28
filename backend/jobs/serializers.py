@@ -22,6 +22,8 @@ class JobSerializer(serializers.ModelSerializer):
             'job_type',
             'experience_level',
             'required_skills',
+            'preferred_skills',
+            'contextual_skills',
             'salary_min',
             'salary_max',
             'eligibility',

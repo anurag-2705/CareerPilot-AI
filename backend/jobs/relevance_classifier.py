@@ -3,13 +3,12 @@ import re
 
 def contains_keyword(text, keywords):
     """
-    Check keywords using word boundaries where appropriate.
+    Match keywords using word boundaries.
     """
-
     for keyword in keywords:
         pattern = r'(?<!\w)' + re.escape(keyword) + r'(?!\w)'
 
-        if re.search(pattern, text):
+        if re.search(pattern, text, re.IGNORECASE):
             return True
 
     return False
@@ -38,6 +37,8 @@ def classify_job(title, description=""):
         "accountant",
         "sales executive",
         "inside sales",
+        "legal engineer",
+        "legal product specialist",
     ]
 
     if contains_keyword(title, non_technical_keywords):
@@ -64,17 +65,23 @@ def classify_job(title, description=""):
             "generative ai",
             "llm engineer",
             "research scientist",
+            "radar navigation engineer",
+            "perception engineer",
+            "slam engineer",
+            "robotics engineer",
         ],
 
         "DATA_ANALYTICS": [
-            "data analyst",
-            "data scientist",
-            "business analyst",
-            "data analytics",
-            "business intelligence",
-            "bi analyst",
-            "analytics engineer",
-        ],
+    "data analyst",
+    "data scientist",
+    "business analyst",
+    "data analytics",
+    "business intelligence",
+    "bi analyst",
+    "analytics engineer",
+    "datenanalyst",
+    "datenanalystin",
+],
 
         "SOFTWARE_DEVELOPMENT": [
             "software developer",
@@ -95,6 +102,27 @@ def classify_job(title, description=""):
             "ios developer",
             "technical lead",
             "tech lead",
+            "embedded software engineer",
+            "embedded systems engineer",
+            "embedded systems test engineer",
+            "firmware engineer",
+            "softwareentwickler",
+            "softwareentwicklerin",
+        ],
+
+                "ENGINEERING": [
+            "aerospace engineer",
+            "flight test engineer",
+            "mechanical engineer",
+            "electrical engineer",
+            "electronics engineer",
+            "hardware engineer",
+            "configuration engineer",
+            "systems configuration manager",
+            "aeronautical engineer",
+            "automotive engineer",
+            "manufacturing engineer",
+            "industrial engineer",
         ],
 
         "CYBERSECURITY": [
@@ -115,6 +143,7 @@ def classify_job(title, description=""):
             "infrastructure engineer",
             "cloud architect",
             "sre engineer",
+            "cloud manager",
         ],
 
         "IT_SUPPORT": [
@@ -137,18 +166,6 @@ def classify_job(title, description=""):
                 "confidence": "HIGH",
             }
 
-    # Additional full-stack recognition
-
-    if (
-        contains_keyword(title, ["full-stack", "full stack"])
-        and contains_keyword(title, ["engineer", "developer"])
-    ):
-
-        return {
-            "category": "SOFTWARE_DEVELOPMENT",
-            "confidence": "HIGH",
-        }
-
     # =================================================
     # 3. DESCRIPTION-BASED CLASSIFICATION
     # =================================================
@@ -164,18 +181,35 @@ def classify_job(title, description=""):
             "neural networks",
             "natural language processing",
             "generative ai",
+            "radar odometry",
+            "radar-inertial state estimation",
+            "simultaneous localization and mapping",
+            "factor-graph",
+            "probabilistic estimation",
+            "3d mapping",
+            "perception algorithms",
         ],
 
         "DATA_ANALYTICS": [
-            "data analysis",
-            "data visualization",
-            "power bi",
-            "tableau",
-            "business intelligence",
-            "statistical analysis",
-            "data reporting",
-            "data modelling",
-        ],
+    "data analysis",
+    "data visualization",
+    "data enrichment",
+    "data evaluation",
+    "data preparation",
+    "data processing",
+    "process analysis",
+    "process optimization",
+    "power bi",
+    "tableau",
+    "business intelligence",
+    "statistical analysis",
+    "data reporting",
+    "data modelling",
+    "datenaufbereitung",
+    "datenanreicherung",
+    "datenauswertung",
+    "datenanalyse",
+],
 
         "SOFTWARE_DEVELOPMENT": [
             "software development",
@@ -188,6 +222,29 @@ def classify_job(title, description=""):
             "frontend development",
             "ruby on rails",
             "web application development",
+            "embedded software",
+            "firmware development",
+            "automated test frameworks",
+            "robotframework",
+            "regression testing",
+        ],
+
+                "ENGINEERING": [
+            "systems engineering",
+            "hardware development",
+            "configuration management",
+            "configuration baselines",
+            "product configuration management",
+            "engineering change control",
+            "flight testing",
+            "flight test operations",
+            "aerospace systems",
+            "mechanical design",
+            "electrical systems",
+            "electronic hardware",
+            "manufacturing processes",
+            "technical engineering",
+            "hardware integration",
         ],
 
         "CYBERSECURITY": [
@@ -205,6 +262,11 @@ def classify_job(title, description=""):
             "infrastructure as code",
             "cloud infrastructure",
             "container orchestration",
+            "hosting architecture",
+            "cloud hosting",
+            "disaster recovery",
+            "patch management",
+            "server infrastructure",
         ],
 
         "IT_SUPPORT": [
@@ -238,14 +300,16 @@ def classify_job(title, description=""):
 
         best_score = category_scores[best_category]
 
-        # Require at least two independent signals.
-        # A single generic keyword is insufficient.
-
         if best_score >= 2:
+
+            confidence = "MEDIUM"
+
+            if best_score >= 4:
+                confidence = "HIGH"
 
             return {
                 "category": best_category,
-                "confidence": "LOW",
+                "confidence": confidence,
             }
 
     # =================================================
