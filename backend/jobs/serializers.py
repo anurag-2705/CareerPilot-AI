@@ -1,8 +1,28 @@
 from rest_framework import serializers
+from django.utils import timezone
 from .models import Job
 
 
 class JobSerializer(serializers.ModelSerializer):
+
+    freshness_status = serializers.SerializerMethodField()
+
+    def get_freshness_status(self, obj):
+        if not obj.posted_at:
+            return "UNKNOWN"
+
+        age = (timezone.now() - obj.posted_at).days
+
+        if age < 0:
+            return "UPCOMING"
+        elif age <= 7:
+            return "VERY_RECENT"
+        elif age <= 15:
+            return "RECENT"
+        elif age <= 30:
+            return "ACTIVE"
+        else:
+            return "STALE"
 
     class Meta:
         model = Job
@@ -13,12 +33,8 @@ class JobSerializer(serializers.ModelSerializer):
             'company_name',
             'description',
             'location',
-
-            # Job classification
             'category',
             'classification_confidence',
-
-            # Job details
             'job_type',
             'experience_level',
             'required_skills',
@@ -27,15 +43,12 @@ class JobSerializer(serializers.ModelSerializer):
             'salary_min',
             'salary_max',
             'eligibility',
-
-            # Application details
             'application_url',
             'source',
             'posted_at',
+            'freshness_status',
             'deadline',
             'is_active',
-
-            # Timestamps
             'created_at',
             'updated_at',
         ]
@@ -46,4 +59,5 @@ class JobSerializer(serializers.ModelSerializer):
             'classification_confidence',
             'created_at',
             'updated_at',
+            'freshness_status',
         ]

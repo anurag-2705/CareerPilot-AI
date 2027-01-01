@@ -297,6 +297,35 @@ def ingest_job(job_data):
 
         created = False
 
+                # Update salary metadata when reliable values are available.
+
+        salary_currency = job_data.get("salary_currency")
+        salary_period = job_data.get("salary_period")
+
+        update_fields = []
+
+        salary_is_predicted = job_data.get("salary_is_predicted")
+
+        if (
+            salary_is_predicted is not None
+            and job.salary_is_predicted is None
+        ):
+            job.salary_is_predicted = salary_is_predicted
+            update_fields.append("salary_is_predicted")
+
+        if salary_currency and salary_currency != "UNKNOWN":
+            if job.salary_currency == "UNKNOWN":
+                job.salary_currency = salary_currency
+                update_fields.append("salary_currency")
+
+        if salary_period and salary_period != "UNKNOWN":
+            if job.salary_period == "UNKNOWN":
+                job.salary_period = salary_period
+                update_fields.append("salary_period")
+
+        if update_fields:
+            job.save(update_fields=update_fields)
+
         # Improve an existing uncertain classification
         # when a HIGH-confidence classification is available.
 
@@ -369,9 +398,15 @@ contextual_skills=job_data.get(
     []
 ),
 
-            salary_min=job_data.get("salary_min"),
+           salary_min=job_data.get("salary_min"),
 
-            salary_max=job_data.get("salary_max"),
+salary_max=job_data.get("salary_max"),
+
+salary_currency=job_data.get("salary_currency", "UNKNOWN"),
+
+salary_period=job_data.get("salary_period", "UNKNOWN"),
+
+salary_is_predicted=job_data.get("salary_is_predicted"),
 
             eligibility=job_data.get(
                 "eligibility",

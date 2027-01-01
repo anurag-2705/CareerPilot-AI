@@ -265,6 +265,120 @@ class JobIngestionTests(TestCase):
         )
 
 
+    def test_salary_metadata_saved_for_new_job(self):
+
+        job_data = self.job_data.copy()
+
+        job_data["salary_min"] = 500000
+        job_data["salary_max"] = 800000
+        job_data["salary_currency"] = "INR"
+        job_data["salary_period"] = "ANNUAL"
+
+        result = ingest_job(job_data)
+
+        job = result["job"]
+
+        self.assertEqual(job.salary_min, 500000)
+        self.assertEqual(job.salary_max, 800000)
+        self.assertEqual(job.salary_currency, "INR")
+        self.assertEqual(job.salary_period, "ANNUAL")
+
+
+    def test_existing_salary_metadata_is_not_overwritten(self):
+
+        job_data = self.job_data.copy()
+
+        job_data["salary_currency"] = "EUR"
+        job_data["salary_period"] = "MONTHLY"
+
+        ingest_job(job_data)
+
+        duplicate_data = job_data.copy()
+        duplicate_data["source_job_id"] = "test-job-002"
+        duplicate_data["salary_currency"] = "UNKNOWN"
+        duplicate_data["salary_period"] = "UNKNOWN"
+
+        result = ingest_job(duplicate_data)
+
+        job = result["job"]
+
+        self.assertEqual(job.salary_currency, "EUR")
+        self.assertEqual(job.salary_period, "MONTHLY")
+
+
+    def test_existing_unknown_salary_metadata_gets_updated(self):
+
+        ingest_job(self.job_data)
+
+        duplicate_data = self.job_data.copy()
+        duplicate_data["source_job_id"] = "test-job-002"
+        duplicate_data["salary_currency"] = "INR"
+        duplicate_data["salary_period"] = "ANNUAL"
+
+        result = ingest_job(duplicate_data)
+
+        job = result["job"]
+
+        self.assertEqual(job.salary_currency, "INR")
+        self.assertEqual(job.salary_period, "ANNUAL")
+
+
+    def test_predicted_salary_status_saved_for_new_job(self):
+
+        job_data = self.job_data.copy()
+        job_data["salary_is_predicted"] = True
+
+        result = ingest_job(job_data)
+
+        self.assertIs(
+            result["job"].salary_is_predicted,
+            True
+        )
+
+
+    def test_non_predicted_salary_status_saved_for_new_job(self):
+
+        job_data = self.job_data.copy()
+        job_data["salary_is_predicted"] = False
+
+        result = ingest_job(job_data)
+
+        self.assertIs(
+            result["job"].salary_is_predicted,
+            False
+        )
+
+
+    def test_unknown_salary_prediction_status_saved_for_new_job(self):
+
+        job_data = self.job_data.copy()
+        job_data["salary_is_predicted"] = None
+
+        result = ingest_job(job_data)
+
+        self.assertIsNone(
+            result["job"].salary_is_predicted
+        )
+
+
+    def test_existing_salary_prediction_status_is_not_overwritten(self):
+
+        job_data = self.job_data.copy()
+        job_data["salary_is_predicted"] = True
+
+        ingest_job(job_data)
+
+        duplicate_data = job_data.copy()
+        duplicate_data["source_job_id"] = "test-job-003"
+        duplicate_data["salary_is_predicted"] = False
+
+        result = ingest_job(duplicate_data)
+
+        self.assertIs(
+            result["job"].salary_is_predicted,
+            True
+        )
+
 # =====================================================
 # AI RELEVANCE CLASSIFIER TESTS
 # =====================================================

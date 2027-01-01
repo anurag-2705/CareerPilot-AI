@@ -58,6 +58,15 @@ SKILL_ALIASES = {
     "generative ai": ["generative ai", "genai"],
     "hugging face": ["hugging face"],
 "natural language processing": ["natural language processing", "nlp"],
+    "keras": ["keras"],
+    "tensorboard": ["tensorboard"],
+    "aws sagemaker": ["aws sagemaker", "sagemaker"],
+    "statistical analysis": ["statistical analysis"],
+    "forecasting": ["forecasting"],
+    "data engineering": ["data engineering"],
+    "hyperparameter tuning": ["hyperparameter tuning"],
+    "model evaluation": ["model evaluation"],
+    "predictive analytics": ["predictive analytics"],
 
     # Databases
     "sql": ["sql"],
@@ -379,7 +388,9 @@ def extract_job_skills(tags=None, description=""):
 
         detected = detect_section(line)
 
-        if detected:
+        # Only treat short, standalone headings as section headings.
+        # Long paragraphs may contain heading phrases within their text.
+        if detected and len(line.split()) <= 8:
             current_section = detected
             recognized_sections = True
             continue

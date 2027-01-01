@@ -1,21 +1,22 @@
 from pathlib import Path
+import os
+from dotenv import load_dotenv
 
 
-SECRET_KEY = '=$(m)9qicyh)vqo=tb3%m@oryd-z=yarpasns55mqglgyzoemv'
-# =====================================================
 # BASE DIRECTORY
-# =====================================================
-
-
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# =====================================================
-# SECURITY SETTINGS
-# =====================================================
+# LOAD ENVIRONMENT VARIABLES
+load_dotenv(BASE_DIR / ".env", override=True)
 
-# IMPORTANT: Keep your existing Django-generated SECRET_KEY.
-SECRET_KEY = 'PASTE_YOUR_EXISTING_SECRET_KEY_HERE'
+
+# SECURITY SETTINGS
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
+
+if not SECRET_KEY:
+    raise ValueError("DJANGO_SECRET_KEY is missing from .env")
+
 
 DEBUG = True
 
@@ -261,3 +262,7 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # Development environment
 
 ENVIRONMENT = 'development'
+
+# ADZUNA API CONFIGURATION
+ADZUNA_APP_ID = os.getenv("ADZUNA_APP_ID")
+ADZUNA_APP_KEY = os.getenv("ADZUNA_APP_KEY")

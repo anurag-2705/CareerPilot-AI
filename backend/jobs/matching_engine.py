@@ -5,11 +5,13 @@ from .learning_roadmap import generate_learning_roadmap
 # =====================================================
 
 SCORING_WEIGHTS = {
-    "skills": 0.40,
-    "education": 0.20,
-    "experience": 0.15,
+    "skills": 0.30,
+    "education": 0.10,
+    "experience": 0.20,
     "role": 0.15,
-    "category": 0.10,
+    "category": 0.05,
+    "location": 0.10,
+    "salary": 0.10,
 }
 
 
@@ -736,6 +738,159 @@ def calculate_category_match(student_roles, job_category):
 
     return 100 if job_category in preferred_categories else 0
 
+def calculate_location_match(preferred_locations, job_location):
+    if not preferred_locations:
+        return 100
+
+    if not job_location:
+        return 70
+
+    def normalize_location_name(location):
+        normalized = location.strip().lower()
+
+        aliases = {
+            "bangalore": "bengaluru",
+            "gurgaon": "gurugram",
+            "bombay": "mumbai",
+            "madras": "chennai",
+            "calcutta": "kolkata",
+        }
+
+        for alias, canonical in aliases.items():
+            normalized = normalized.replace(alias, canonical)
+
+        return normalized
+
+    job_location = normalize_location_name(job_location)
+
+    preferred_locations = [
+        normalize_location_name(location)
+        for location in preferred_locations
+        if location.strip()
+    ]
+
+    if not preferred_locations:
+        return 100
+
+    remote_keywords = [
+        "remote",
+        "work from home",
+        "work remotely",
+        "anywhere",
+    ]
+
+    if any(keyword in job_location for keyword in remote_keywords):
+        return 100
+
+    for location in preferred_locations:
+        if location == "remote":
+            continue
+
+        if location in job_location or job_location in location:
+            return 80 if location != job_location else 100
+
+    return 0
+
+def calculate_salary_match(profile, job):
+    """
+    Calculate salary compatibility between student expectations
+    and job salary information.
+    """
+
+    expected_min = profile.expected_salary_min
+    expected_max = profile.expected_salary_max
+
+    job_min = job.salary_min
+    job_max = job.salary_max
+
+    # No salary preference specified
+    if expected_min is None and expected_max is None:
+        return 100
+
+    # Job salary is undisclosed
+    if job_min is None and job_max is None:
+        return 70
+
+    # Validate currency
+    profile_currency = (
+        profile.preferred_salary_currency or "INR"
+    ).upper()
+
+    job_currency = (
+        job.salary_currency or "UNKNOWN"
+    ).upper()
+
+    if profile_currency != job_currency:
+        return 70
+
+    # Validate salary period
+    profile_period = profile.preferred_salary_period
+    job_period = job.salary_period
+
+    if (
+        not profile_period
+        or not job_period
+        or profile_period == "UNKNOWN"
+        or job_period == "UNKNOWN"
+        or profile_period != job_period
+    ):
+        return 70
+
+    # Invalid candidate salary range
+    if (
+        expected_min is not None
+        and expected_max is not None
+        and expected_min > expected_max
+    ):
+        return 70
+
+    # Invalid job salary range
+    if (
+        job_min is not None
+        and job_max is not None
+        and job_min > job_max
+    ):
+        return 70
+
+    # Candidate specifies only minimum salary
+    if expected_min is not None and expected_max is None:
+
+        if job_max is not None and job_max < expected_min:
+            return 30
+
+        if job_min is not None and job_min >= expected_min:
+            return 100
+
+        return 70
+
+    # Candidate specifies only maximum salary
+    if expected_min is None and expected_max is not None:
+
+        if job_min is not None and job_min > expected_max:
+            return 90
+
+        if job_max is not None and job_max <= expected_max:
+            return 100
+
+        return 70
+
+    # Both salary ranges are available
+    if job_min is None or job_max is None:
+        return 70
+
+    # Salary ranges overlap
+    if job_max >= expected_min and job_min <= expected_max:
+        return 100
+
+    # Job salary is below expectations
+    if job_max < expected_min:
+        return 30
+
+    # Job salary is above expectations
+    if job_min > expected_max:
+        return 90
+
+    return 70
 
 # =====================================================
 # 9. OVERALL MATCH SCORE
@@ -746,29 +901,25 @@ def calculate_overall_match_score(
     education_score,
     experience_score,
     role_score,
-    category_score=100
+    category_score=100,
+    location_score=100,
+    salary_score=100,
 ):
     """
     Calculate weighted overall matching score.
     """
 
     overall_score = (
-
         skill_score * SCORING_WEIGHTS["skills"]
-
         + education_score * SCORING_WEIGHTS["education"]
-
         + experience_score * SCORING_WEIGHTS["experience"]
-
         + role_score * SCORING_WEIGHTS["role"]
-
         + category_score * SCORING_WEIGHTS["category"]
-
+        + location_score * SCORING_WEIGHTS["location"]
+        + salary_score * SCORING_WEIGHTS["salary"]
     )
 
     return round(overall_score, 2)
-
-
 # =====================================================
 # 10. MATCH LABEL
 # =====================================================
@@ -863,6 +1014,10 @@ def calculate_job_match(profile, job):
 
             "category_score": 0,
 
+            "location_score": 0,
+
+            "salary_score": 0,
+
             "match_label": "NOT_RELEVANT",
 
             "is_relevant": False,
@@ -916,17 +1071,28 @@ def calculate_job_match(profile, job):
         job_category
     )
 
+    location_score = calculate_location_match(
+    profile.preferred_locations,
+    job.location
+)
+    salary_score = calculate_salary_match(
+    profile,
+    job
+)
+
     # -------------------------------------------------
     # CALCULATE FINAL SCORE
     # -------------------------------------------------
 
     overall_score = calculate_overall_match_score(
-        skill_score,
-        education_score,
-        experience_score,
-        role_score,
-        category_score
-    )
+    skill_score,
+    education_score,
+    experience_score,
+    role_score,
+    category_score,
+    location_score,
+    salary_score
+)
 
     # -------------------------------------------------
     # SKILL GAP ANALYSIS
@@ -1052,6 +1218,64 @@ def calculate_job_match(profile, job):
             "Job category does not match preferred career interests."
         )
 
+    # 8. Location compatibility
+    if location_score == 100:
+        explanation.append(
+            "Job location matches your preferred locations."
+        )
+
+    elif location_score == 80:
+        explanation.append(
+            "Job location partially matches your preferred locations."
+        )
+
+    elif location_score == 70:
+        explanation.append(
+            "Job location is not specified; verify before applying."
+        )
+
+    else:
+        explanation.append(
+            "Job location does not match your preferred locations."
+        )
+
+        # 9. Salary compatibility
+
+    if (
+        profile.expected_salary_min is None
+        and profile.expected_salary_max is None
+    ):
+        explanation.append(
+            "No salary preference specified; salary does not affect eligibility."
+        )
+
+    elif salary_score == 100:
+        explanation.append(
+            "Job salary matches your expected salary range."
+        )
+
+    elif salary_score == 90:
+        explanation.append(
+            "Job salary is higher than your expected salary range."
+        )
+
+    elif salary_score == 70:
+        explanation.append(
+            "Salary compatibility could not be fully determined. "
+            "Verify salary details before applying."
+        )
+
+    elif salary_score == 30:
+        explanation.append(
+            "Job salary is below your expected salary range."
+        )
+
+    else:
+        explanation.append(
+            "Job salary does not match your expected salary preferences."
+        )
+
+
 
     # 8. Final recommendation explanation
     if is_relevant:
@@ -1081,6 +1305,10 @@ def calculate_job_match(profile, job):
         "role_score": role_score,
 
         "category_score": category_score,
+
+        "location_score": location_score,
+
+        "salary_score": salary_score,
 
         "match_label": get_match_label(overall_score),
 
@@ -1138,16 +1366,20 @@ def calculate_job_match(profile, job):
 
 def calculate_recommendation_rank(item):
     """
-    Rank suitable opportunities using match quality
-    and fresher experience suitability.
+    Rank suitable opportunities using:
+    1. Overall match quality
+    2. Experience suitability
+    3. Role relevance
+    4. Skill match
+    5. Experience-level priority
+    6. Job freshness
     """
 
     job = item["job"]
     match = item["match"]
 
     experience_level = (
-        job.get("experience_level", "UNKNOWN")
-        .upper()
+        job.get("experience_level", "UNKNOWN").upper()
     )
 
     experience_priority = {
@@ -1157,10 +1389,19 @@ def calculate_recommendation_rank(item):
         "EXPERIENCED": 0,
     }.get(experience_level, 0)
 
+    freshness_priority = {
+        "VERY_RECENT": 4,
+        "RECENT": 3,
+        "ACTIVE": 2,
+        "STALE": 0,
+        "UNKNOWN": 1,
+    }.get(job.get("freshness_status", "UNKNOWN"), 1)
+
     return (
         match["overall_score"],
         match["experience_score"],
         match["role_score"],
         match["skill_score"],
         experience_priority,
+        freshness_priority,
     )

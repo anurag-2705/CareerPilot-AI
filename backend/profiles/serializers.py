@@ -34,6 +34,13 @@ class StudentProfileSerializer(serializers.ModelSerializer):
             'technical_skills',
             'preferred_roles',
             'preferred_locations',
+
+            # Salary preferences
+            'expected_salary_min',
+            'expected_salary_max',
+            'preferred_salary_currency',
+            'preferred_salary_period',
+
             'linkedin_url',
             'github_url',
             'created_at',
@@ -53,3 +60,39 @@ class StudentProfileSerializer(serializers.ModelSerializer):
                 "CGPA must be between 0 and 10."
             )
         return value
+
+    def validate(self, attrs):
+
+        expected_min = attrs.get(
+            'expected_salary_min',
+            getattr(self.instance, 'expected_salary_min', None)
+        )
+
+        expected_max = attrs.get(
+            'expected_salary_max',
+            getattr(self.instance, 'expected_salary_max', None)
+        )
+
+        if expected_min is not None and expected_min < 0:
+            raise serializers.ValidationError({
+                'expected_salary_min':
+                'Minimum expected salary cannot be negative.'
+            })
+
+        if expected_max is not None and expected_max < 0:
+            raise serializers.ValidationError({
+                'expected_salary_max':
+                'Maximum expected salary cannot be negative.'
+            })
+
+        if (
+            expected_min is not None
+            and expected_max is not None
+            and expected_min > expected_max
+        ):
+            raise serializers.ValidationError({
+                'expected_salary_max':
+                'Maximum salary must be greater than or equal to minimum salary.'
+            })
+
+        return attrs

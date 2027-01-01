@@ -2,6 +2,10 @@
 # IMPORTS
 # =====================================================
 
+from django.db.models import F
+from datetime import timedelta
+from django.utils import timezone
+
 from collections import Counter
 
 from rest_framework import generics, filters
@@ -64,15 +68,137 @@ class JobListView(generics.ListAPIView):
     ]
 
     ordering_fields = [
-        'created_at',
-        'posted_at',
-    ]
+    'created_at',
+    'posted_at',
+    'salary_min',
+    'salary_max',
+]
 
     def get_queryset(self):
 
-         return Job.objects.filter(
-        is_active=True
-    ).order_by("-created_at", "-id")
+        queryset = Job.objects.filter(is_active=True)
+
+        params = self.request.query_params
+
+        # CATEGORY FILTER
+        category = params.get("category")
+        if category:
+            queryset = queryset.filter(category__iexact=category)
+
+        # EXPERIENCE FILTER
+        experience = params.get("experience_level")
+        if experience:
+            queryset = queryset.filter(
+                experience_level__iexact=experience
+            )
+
+        # EXPERIENCE GROUP FILTER
+        experience_group = params.get("experience_group")
+
+        if experience_group:
+            if experience_group.upper() == "FRESHER":
+                queryset = queryset.filter(
+            experience_level__in=[
+                "INTERN",
+                "FRESHER",
+                "ENTRY_LEVEL"
+            ]
+        )
+
+        # JOB TYPE FILTER
+        job_type = params.get("job_type")
+        if job_type:
+            queryset = queryset.filter(
+                job_type__iexact=job_type
+            )
+
+
+
+        # COMPANY FILTER
+        company = params.get("company")
+        if company:
+            queryset = queryset.filter(
+                company_name__icontains=company
+            )
+
+        # LOCATION FILTER
+        location = params.get("location")
+        if location:
+            queryset = queryset.filter(
+                location__icontains=location
+            )
+
+        # MINIMUM SALARY FILTER
+        min_salary = params.get("min_salary")
+        if min_salary:
+            try:
+                queryset = queryset.filter(
+                    salary_max__gte=float(min_salary)
+                )
+            except ValueError:
+                return queryset.none()
+
+        # MAXIMUM SALARY FILTER
+        max_salary = params.get("max_salary")
+        if max_salary:
+            try:
+                queryset = queryset.filter(
+                    salary_min__lte=float(max_salary)
+                )
+            except ValueError:
+                return queryset.none()
+
+        # FRESHNESS FILTER
+        posted_within = params.get("posted_within")
+
+        if posted_within:
+            try:
+                days = int(posted_within)
+
+                if days not in [7, 15, 30]:
+                    return queryset.none()
+
+                cutoff_date = timezone.now() - timedelta(days=days)
+
+                queryset = queryset.filter(
+                    posted_at__gte=cutoff_date,
+                    posted_at__lte=timezone.now()
+                )
+
+            except ValueError:
+                return queryset.none()
+
+        ordering = params.get("ordering")
+
+        if ordering == "-salary_max":
+            return queryset.order_by(
+                F("salary_max").desc(nulls_last=True)
+            )
+
+        elif ordering == "salary_min":
+            return queryset.order_by(
+                F("salary_min").asc(nulls_last=True)
+            )
+
+        return queryset.order_by("-posted_at", "-id")
+
+    def filter_queryset(self, queryset):
+
+        queryset = super().filter_queryset(queryset)
+
+        ordering = self.request.query_params.get("ordering")
+
+        if ordering == "salary_min":
+            queryset = queryset.order_by(
+                F("salary_min").asc(nulls_last=True)
+            )
+
+        elif ordering == "-salary_max":
+            queryset = queryset.order_by(
+                F("salary_max").desc(nulls_last=True)
+            )
+
+        return queryset
 
 
 # =====================================================

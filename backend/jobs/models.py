@@ -92,6 +92,13 @@ class Job(models.Model):
 
     contextual_skills = models.JSONField(default=list, blank=True)
 
+    SALARY_PERIOD_CHOICES = [
+    ('ANNUAL', 'Annual'),
+    ('MONTHLY', 'Monthly'),
+    ('HOURLY', 'Hourly'),
+    ('UNKNOWN', 'Unknown'),
+]
+
     salary_min = models.DecimalField(
         max_digits=12,
         decimal_places=2,
@@ -105,6 +112,23 @@ class Job(models.Model):
         null=True,
         blank=True
     )
+
+    salary_currency = models.CharField(
+        max_length=10,
+        default='UNKNOWN'
+    )
+
+    salary_period = models.CharField(
+        max_length=10,
+        choices=SALARY_PERIOD_CHOICES,
+        default='UNKNOWN'
+    )
+
+    salary_is_predicted = models.BooleanField(
+    null=True,
+    blank=True,
+    default=None
+)
 
     eligibility = models.JSONField(default=dict, blank=True)
 

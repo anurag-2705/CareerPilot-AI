@@ -74,6 +74,37 @@ class StudentProfile(models.Model):
         blank=True
     )
 
+    SALARY_PERIOD_CHOICES = [
+        ('ANNUAL', 'Annual'),
+        ('MONTHLY', 'Monthly'),
+        ('HOURLY', 'Hourly'),
+    ]
+
+    expected_salary_min = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True
+    )
+
+    expected_salary_max = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True
+    )
+
+    preferred_salary_currency = models.CharField(
+        max_length=10,
+        default='INR'
+    )
+
+    preferred_salary_period = models.CharField(
+        max_length=10,
+        choices=SALARY_PERIOD_CHOICES,
+        default='ANNUAL'
+    )
+
     linkedin_url = models.URLField(
         blank=True
     )
