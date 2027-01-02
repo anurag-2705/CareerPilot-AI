@@ -1,3 +1,6 @@
+from io import StringIO
+from django.core.management import call_command
+
 from .learning_roadmap import generate_consolidated_roadmap
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -5,10 +8,13 @@ from django.test import TestCase
 from rest_framework.test import APITestCase
 from rest_framework import status
 
+from datetime import timedelta
+from django.utils import timezone
+
 from django.core.exceptions import ValidationError
 
 from .models import Job, JobSource
-from .services import ingest_job
+from .services import ingest_job, normalize_company_name
 from .relevance_classifier import classify_job
 from profiles.models import StudentProfile
 
@@ -150,6 +156,39 @@ class JobAPITests(APITestCase):
         self.assertEqual(response.data["count"], 1)
 
 
+    def test_job_with_future_deadline_is_open(self):
+        self.job.deadline = timezone.now() + timedelta(days=7)
+        self.job.save()
+
+        response = self.client.get("/api/v1/jobs/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data["results"][0]["expiration_status"],
+            "OPEN"
+        )
+
+    def test_job_with_past_deadline_is_excluded(self):
+        self.job.deadline = timezone.now() - timedelta(days=1)
+        self.job.save()
+
+        response = self.client.get("/api/v1/jobs/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 0)
+
+    def test_job_without_deadline_has_no_deadline_status(self):
+        self.job.deadline = None
+        self.job.save()
+
+        response = self.client.get("/api/v1/jobs/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data["results"][0]["expiration_status"],
+            "NO_DEADLINE"
+        )
+
 # =====================================================
 # JOB INGESTION TESTS
 # =====================================================
@@ -170,6 +209,29 @@ class JobIngestionTests(TestCase):
             "source": "MANUAL",
             "source_job_id": "test-job-001",
         }
+
+    def test_company_name_suffix_normalization(self):
+        self.assertEqual(
+            normalize_company_name("Google India Pvt Ltd"),
+            normalize_company_name("Google India Private Limited"),
+        )
+
+        self.assertEqual(
+            normalize_company_name("Google India Ltd"),
+            normalize_company_name("Google India"),
+        )
+
+    def test_unrelated_job_titles_are_not_merged(self):
+        ingest_job(self.job_data)
+
+        duplicate_data = self.job_data.copy()
+        duplicate_data["title"] = "Java Developer"
+        duplicate_data["source_job_id"] = "test-job-007"
+
+        result = ingest_job(duplicate_data)
+
+        self.assertTrue(result["job_created"])
+        self.assertEqual(Job.objects.count(), 2)
 
     def test_valid_job_ingestion(self):
 
@@ -196,6 +258,31 @@ class JobIngestionTests(TestCase):
         self.assertFalse(result["job_created"])
         self.assertEqual(Job.objects.count(), 1)
 
+    def test_fuzzy_job_title_duplicate_detection(self):
+        ingest_job(self.job_data)
+
+        duplicate_data = self.job_data.copy()
+        duplicate_data["title"] = "Python Developer Internship"
+        duplicate_data["source_job_id"] = "test-job-006"
+
+        result = ingest_job(duplicate_data)
+
+        self.assertFalse(result["job_created"])
+        self.assertEqual(Job.objects.count(), 1)
+
+    def test_duplicate_job_detection_with_city_alias(self):
+
+        ingest_job(self.job_data)
+
+        duplicate_data = self.job_data.copy()
+        duplicate_data["location"] = "Bengaluru"
+        duplicate_data["source_job_id"] = "test-job-005"
+
+        result = ingest_job(duplicate_data)
+
+        self.assertFalse(result["job_created"])
+        self.assertEqual(Job.objects.count(), 1)
+
     def test_duplicate_source_prevention(self):
 
         ingest_job(self.job_data)
@@ -207,6 +294,30 @@ class JobIngestionTests(TestCase):
 
         self.assertEqual(Job.objects.count(), 1)
         self.assertEqual(JobSource.objects.count(), 1)
+
+    def test_existing_source_id_takes_priority_over_fuzzy_matching(self):
+
+        first_result = ingest_job(self.job_data)
+
+        second_data = self.job_data.copy()
+        second_data["company_name"] = "Another Company"
+        second_data["source_job_id"] = "test-job-008"
+
+        second_result = ingest_job(second_data)
+
+        incoming_data = second_data.copy()
+        incoming_data["source_job_id"] = self.job_data["source_job_id"]
+
+        result = ingest_job(incoming_data)
+
+        self.assertEqual(
+            result["job"].id,
+            first_result["job"].id
+        )
+
+        self.assertFalse(result["job_created"])
+
+        self.assertEqual(Job.objects.count(), 2)
 
     def test_missing_required_field(self):
 
@@ -377,6 +488,28 @@ class JobIngestionTests(TestCase):
         self.assertIs(
             result["job"].salary_is_predicted,
             True
+        )
+    def test_existing_unknown_salary_prediction_status_is_updated(self):
+
+        job_data = self.job_data.copy()
+        job_data["salary_is_predicted"] = None
+
+        first_result = ingest_job(job_data)
+
+        duplicate_data = job_data.copy()
+        duplicate_data["source_job_id"] = "test-job-004"
+        duplicate_data["salary_is_predicted"] = False
+
+        result = ingest_job(duplicate_data)
+
+        self.assertEqual(
+            result["job"].id,
+            first_result["job"].id
+        )
+
+        self.assertIs(
+            result["job"].salary_is_predicted,
+            False
         )
 
 # =====================================================
@@ -814,3 +947,64 @@ class RealWorldJobClassificationTests(SimpleTestCase):
 
         self.assertEqual(result["category"], "AI_ML")
         self.assertEqual(result["confidence"], "HIGH")
+
+
+class JobAutoDeactivationTests(TestCase):
+
+    def create_job(self, deadline=None):
+        return Job.objects.create(
+            title="Python Developer",
+            company_name="Test Company",
+            description="Python developer job",
+            job_type="FULL_TIME",
+            application_url="https://example.com/apply",
+            source="MANUAL",
+            deadline=deadline,
+            is_active=True,
+        )
+
+    def test_expired_job_is_deactivated(self):
+        job = self.create_job(
+            deadline=timezone.now() - timedelta(days=1)
+        )
+
+        call_command("deactivate_expired_jobs")
+
+        job.refresh_from_db()
+        self.assertFalse(job.is_active)
+
+    def test_future_deadline_job_remains_active(self):
+        job = self.create_job(
+            deadline=timezone.now() + timedelta(days=7)
+        )
+
+        call_command("deactivate_expired_jobs")
+
+        job.refresh_from_db()
+        self.assertTrue(job.is_active)
+
+    def test_job_without_deadline_remains_active(self):
+        job = self.create_job(deadline=None)
+
+        call_command("deactivate_expired_jobs")
+
+        job.refresh_from_db()
+        self.assertTrue(job.is_active)
+
+    def test_dry_run_does_not_deactivate_job(self):
+        job = self.create_job(
+            deadline=timezone.now() - timedelta(days=1)
+        )
+
+        output = StringIO()
+
+        call_command(
+            "deactivate_expired_jobs",
+            dry_run=True,
+            stdout=output,
+        )
+
+        job.refresh_from_db()
+
+        self.assertTrue(job.is_active)
+        self.assertIn("DRY RUN", output.getvalue())

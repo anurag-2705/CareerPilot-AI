@@ -186,3 +186,40 @@ class JobSource(models.Model):
 
     def __str__(self):
         return f"{self.source_name} - {self.job.title}"
+
+class IngestionLog(models.Model):
+
+    STATUS_CHOICES = [
+        ('RUNNING', 'Running'),
+        ('SUCCESS', 'Success'),
+        ('PARTIAL', 'Partial Success'),
+        ('FAILED', 'Failed'),
+    ]
+
+    source_name = models.CharField(max_length=100, db_index=True)
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='RUNNING',
+        db_index=True,
+    )
+
+    fetched = models.PositiveIntegerField(default=0)
+    created = models.PositiveIntegerField(default=0)
+    duplicates = models.PositiveIntegerField(default=0)
+    sources_created = models.PositiveIntegerField(default=0)
+    failed = models.PositiveIntegerField(default=0)
+    skipped = models.PositiveIntegerField(default=0)
+
+    error_message = models.TextField(blank=True)
+
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    duration_seconds = models.FloatField(default=0)
+
+    class Meta:
+        ordering = ['-started_at']
+
+    def __str__(self):
+        return f"{self.source_name} - {self.status}"

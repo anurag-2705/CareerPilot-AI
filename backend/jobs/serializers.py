@@ -6,6 +6,7 @@ from .models import Job
 class JobSerializer(serializers.ModelSerializer):
 
     freshness_status = serializers.SerializerMethodField()
+    expiration_status = serializers.SerializerMethodField()
 
     def get_freshness_status(self, obj):
         if not obj.posted_at:
@@ -23,6 +24,15 @@ class JobSerializer(serializers.ModelSerializer):
             return "ACTIVE"
         else:
             return "STALE"
+
+    def get_expiration_status(self, obj):
+        if not obj.deadline:
+            return "NO_DEADLINE"
+
+        if obj.deadline < timezone.now():
+            return "EXPIRED"
+
+        return "OPEN"
 
     class Meta:
         model = Job
@@ -47,6 +57,7 @@ class JobSerializer(serializers.ModelSerializer):
             'source',
             'posted_at',
             'freshness_status',
+            'expiration_status',
             'deadline',
             'is_active',
             'created_at',

@@ -10,6 +10,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # LOAD ENVIRONMENT VARIABLES
 load_dotenv(BASE_DIR / ".env", override=True)
 
+# WHATSAPP CLOUD API SETTINGS
+
+WHATSAPP_ACCESS_TOKEN = os.getenv("WHATSAPP_ACCESS_TOKEN")
+
+WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID")
+
+WHATSAPP_BUSINESS_ACCOUNT_ID = os.getenv("WHATSAPP_BUSINESS_ACCOUNT_ID")
+
+WHATSAPP_API_VERSION = os.getenv("WHATSAPP_API_VERSION")
+
+WHATSAPP_VERIFY_TOKEN = os.getenv("WHATSAPP_VERIFY_TOKEN")
+
 
 # SECURITY SETTINGS
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
@@ -20,7 +32,11 @@ if not SECRET_KEY:
 
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "unadvised-little-caterer.ngrok-free.dev",
+]
 
 
 # =====================================================
@@ -36,16 +52,18 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django_celery_beat',
 
     # Third-party Applications
     'rest_framework',
     'corsheaders',
 
     # CareerPilot AI Applications
-'accounts',
-'profiles',
-'resumes',
-'jobs',
+    'accounts',
+    'profiles',
+    'resumes',
+    'jobs',
+    'notifications',
 ]
 
 
@@ -266,3 +284,10 @@ ENVIRONMENT = 'development'
 # ADZUNA API CONFIGURATION
 ADZUNA_APP_ID = os.getenv("ADZUNA_APP_ID")
 ADZUNA_APP_KEY = os.getenv("ADZUNA_APP_KEY")
+
+# Celery Configuration
+CELERY_TIMEZONE = "Asia/Kolkata"
+CELERY_ENABLE_UTC = True
+CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+CELERY_BROKER_URL = "redis://127.0.0.1:6379/0"
+CELERY_RESULT_BACKEND = "redis://127.0.0.1:6379/1"

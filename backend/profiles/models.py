@@ -113,6 +113,22 @@ class StudentProfile(models.Model):
         blank=True
     )
 
+        # WhatsApp Notification Preferences
+
+    whatsapp_phone_number = models.CharField(
+        max_length=20,
+        blank=True
+    )
+
+    whatsapp_notifications_enabled = models.BooleanField(
+        default=False
+    )
+
+    whatsapp_opted_in_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
 
     updated_at = models.DateTimeField(auto_now=True)

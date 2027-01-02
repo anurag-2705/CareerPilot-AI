@@ -1,5 +1,6 @@
 import re
 
+from rapidfuzz import fuzz
 from urllib.parse import urlparse, urlunparse
 
 from django.db import transaction
@@ -57,7 +58,25 @@ def normalize_job_title(title):
 
 
 def normalize_location(location):
-    return normalize_text(location)
+    location = normalize_text(location)
+
+    if not location:
+        return ""
+
+    aliases = {
+        "bangalore": "bengaluru",
+        "gurgaon": "gurugram",
+        "bombay": "mumbai",
+        "madras": "chennai",
+        "calcutta": "kolkata",
+    }
+
+    parts = location.split()
+
+    return " ".join(
+        aliases.get(part, part)
+        for part in parts
+    )
 
 
 def normalize_url(url):
@@ -85,18 +104,32 @@ def normalize_url(url):
 # =====================================================
 
 def find_matching_job(title, company_name, location):
-
     normalized_title = normalize_job_title(title)
-
     normalized_company = normalize_company_name(company_name)
-
     normalized_location = normalize_location(location)
 
-    return Job.objects.filter(
-        normalized_title=normalized_title,
+    if not normalized_title or not normalized_company or not normalized_location:
+        return None
+
+    candidates = Job.objects.filter(
         normalized_company=normalized_company,
         normalized_location=normalized_location,
-    ).first()
+    )
+
+    best_match = None
+    best_score = 0
+
+    for job in candidates:
+        score = fuzz.ratio(
+            normalized_title,
+            job.normalized_title
+        )
+
+        if score >= 90 and score > best_score:
+            best_score = score
+            best_match = job
+
+    return best_match
 
 
 # =====================================================
@@ -284,12 +317,27 @@ def ingest_job(job_data):
     ]
 
     # Step 3: Find existing job
+    # Always prioritize the original source ID.
 
-    existing_job = find_matching_job(
-        title,
-        company_name,
-        location
-    )
+    source_name = job_data["source"]
+    source_job_id = job_data.get("source_job_id") or None
+
+    existing_source = None
+
+    if source_job_id:
+        existing_source = JobSource.objects.filter(
+            source_name=source_name,
+            source_job_id=source_job_id
+        ).select_related("job").first()
+
+    if existing_source:
+        existing_job = existing_source.job
+    else:
+        existing_job = find_matching_job(
+            title,
+            company_name,
+            location
+        )
 
     if existing_job:
 

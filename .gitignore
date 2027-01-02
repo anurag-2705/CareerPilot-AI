@@ -29,3 +29,19 @@ media/
 # OS
 .DS_Store
 Thumbs.db
+
+# Postman local workspace and credentials
+.postman/
+postman/
+
+# Debug files
+webhook-error.html
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Local environment files
+.env
+.env.*
+!.env.example

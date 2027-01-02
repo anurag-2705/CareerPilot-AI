@@ -1,7 +1,7 @@
 # =====================================================
 # IMPORTS
 # =====================================================
-
+from django.db import models
 from django.db.models import F
 from datetime import timedelta
 from django.utils import timezone
@@ -15,7 +15,9 @@ from rest_framework.response import Response
 
 from django.shortcuts import get_object_or_404
 
-from .models import Job
+
+
+from .models import Job, IngestionLog
 from .serializers import JobSerializer
 from .pagination import JobPagination
 
@@ -76,7 +78,12 @@ class JobListView(generics.ListAPIView):
 
     def get_queryset(self):
 
-        queryset = Job.objects.filter(is_active=True)
+        queryset = Job.objects.filter(
+    is_active=True
+).filter(
+    models.Q(deadline__isnull=True) |
+    models.Q(deadline__gte=timezone.now())
+)
 
         params = self.request.query_params
 
@@ -682,4 +689,91 @@ class InterviewPreparationView(APIView):
             "success": True,
             "message": "Personalized interview preparation plan generated successfully.",
             "data": preparation_plan
+        })
+
+# =====================================================
+# JOB SOURCE MONITORING API
+# =====================================================
+
+class JobSourceMonitoringView(APIView):
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+
+        logs = IngestionLog.objects.all()
+
+        summary = {
+            "total_runs": logs.count(),
+            "successful_runs": logs.filter(status="SUCCESS").count(),
+            "partial_runs": logs.filter(status="PARTIAL").count(),
+            "failed_runs": logs.filter(status="FAILED").count(),
+            "total_fetched": sum(
+                logs.values_list("fetched", flat=True)
+            ),
+            "total_created": sum(
+                logs.values_list("created", flat=True)
+            ),
+            "total_duplicates": sum(
+                logs.values_list("duplicates", flat=True)
+            ),
+            "total_failed": sum(
+                logs.values_list("failed", flat=True)
+            ),
+            "average_duration_seconds": round(
+    logs.filter(duration_seconds__gt=0).aggregate(
+        average=models.Avg("duration_seconds")
+    )["average"] or 0,
+    2
+),
+        }
+
+        sources = []
+
+        for source_name in ["ADZUNA", "ARBEITNOW", "REMOTIVE"]:
+
+            latest = logs.filter(
+                source_name=source_name
+            ).first()
+
+            last_success = logs.filter(
+    source_name=source_name,
+    status="SUCCESS"
+).first()
+
+            sources.append({
+                "source_name": source_name,
+                "last_status": latest.status if latest else "NEVER_RUN",
+                "last_run": latest.started_at if latest else None,
+                "fetched": latest.fetched if latest else 0,
+                "created": latest.created if latest else 0,
+                "duplicates": latest.duplicates if latest else 0,
+                "failed": latest.failed if latest else 0,
+                "skipped": latest.skipped if latest else 0,
+                "duration_seconds": latest.duration_seconds if latest else 0,
+                "last_success": last_success.started_at if last_success else None
+            })
+
+        recent_runs = []
+
+        for log in logs[:20]:
+
+            recent_runs.append({
+                "source_name": log.source_name,
+                "status": log.status,
+                "fetched": log.fetched,
+                "created": log.created,
+                "duplicates": log.duplicates,
+                "failed": log.failed,
+                "skipped": log.skipped,
+                "started_at": log.started_at,
+                "completed_at": log.completed_at,
+                "error_message": log.error_message,
+                "duration_seconds": log.duration_seconds,
+            })
+
+        return Response({
+            "summary": summary,
+            "sources": sources,
+            "recent_runs": recent_runs,
         })

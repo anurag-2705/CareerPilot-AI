@@ -6,6 +6,7 @@ from .views import (
     JobMatchView,
     CareerDashboardView,
     InterviewPreparationView,
+    JobSourceMonitoringView,
 )
 
 
@@ -18,6 +19,12 @@ urlpatterns = [
         JobListView.as_view(),
         name='job-list'
     ),
+    # Individual job details
+path(
+    '<int:pk>/',
+    JobDetailView.as_view(),
+    name='job-detail'
+),
 
     # AI job matching
     path(
@@ -42,9 +49,9 @@ urlpatterns = [
 
     # Individual job details
     path(
-        '<int:pk>/',
-        JobDetailView.as_view(),
-        name='job-detail'
-    ),
+    'monitoring/',
+    JobSourceMonitoringView.as_view(),
+    name='job-source-monitoring'
+),
 
 ]
